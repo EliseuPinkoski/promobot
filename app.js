@@ -1,5 +1,9 @@
 const API_BASE = window.location.protocol === 'file:' ? 'http://localhost:3000' : '';
 
+function isStaticHost() {
+  return window.location.hostname.endsWith('github.io');
+}
+
 const NICHE_CATEGORIES = {
   tech: ['Hardware & Tech', 'Periféricos', 'Monitores', 'Notebooks', 'Áudio & Fones', 'Smartphones'],
   games: ['Games & Consoles', 'Consoles', 'Controles & Acessórios'],
@@ -140,7 +144,10 @@ document.querySelectorAll('.nav-tab').forEach((tab) => {
 /* REAL HEALTH & WHATSAPP/TELEGRAM CHECK */
 async function checkHealth() {
   try {
-    const res = await fetch(`${API_BASE}/api/health`).then((r) => r.json());
+    const r = await fetch(`${API_BASE}/api/health`);
+    const ct = r.headers.get('content-type') || '';
+    if (!r.ok || !ct.includes('application/json')) throw new Error('Backend indisponível');
+    const res = await r.json();
     const waOnline = Boolean(res?.whatsapp?.online);
     const tgOnline = Boolean(res?.telegram?.online);
 
@@ -156,6 +163,13 @@ async function checkHealth() {
       ? `<span class="dot"></span> Telegram Online`
       : `<span class="dot"></span> Telegram Offline`;
   } catch {
+    if (isStaticHost()) {
+      el.waStatusBtn.classList.add('offline');
+      el.waStatusBtn.innerHTML = `<span class="dot"></span> Modo Estático`;
+      el.tgStatusBtn.classList.add('offline');
+      el.tgStatusBtn.innerHTML = `<span class="dot"></span> Modo Estático`;
+      return;
+    }
     el.waStatusBtn.classList.add('offline');
     el.waStatusBtn.innerHTML = `<span class="dot"></span> Backend Offline`;
     el.tgStatusBtn.classList.add('offline');
@@ -282,7 +296,19 @@ async function triggerScan() {
   addLog(`Buscando ofertas reais em ${sources.join(', ')}...`);
 
   try {
-    const res = await fetch(`${API_BASE}/api/scan`).then((r) => r.json());
+    const response = await fetch(`${API_BASE}/api/scan`);
+    const ct = response.headers.get('content-type') || '';
+    if (!response.ok || !ct.includes('application/json')) {
+      if (isStaticHost()) {
+        const msg = '⚠️ O GitHub Pages é apenas estático (sem servidor Node.js). Para buscar ofertas reais e postar, acesse o Painel Admin pelo link do Render ou em http://localhost:3000/admin.html.';
+        el.dealsList.innerHTML = `<div class="empty-state"><div class="empty-icon">☁️</div><p>${msg}</p></div>`;
+        addLog(msg, 'warn');
+        showToast(msg);
+        return;
+      }
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const res = await response.json();
     if (!res.ok) throw new Error(res.error || 'Falha na busca');
     state.rawDeals = res.deals || [];
     applyFilters();
@@ -776,6 +802,18 @@ el.clearCatsBtn.addEventListener('click', () => {
 el.minDiscount.addEventListener('input', () => {
   el.minDiscountVal.textContent = `${el.minDiscount.value}%`;
   if (state.rawDeals.length) applyFilters();
+});
+
+[el.keywordInput, el.blacklistInput].forEach((inp) => {
+  inp.addEventListener('input', () => {
+    if (state.rawDeals.length) applyFilters();
+  });
+});
+
+document.querySelectorAll('#sourcesList input').forEach((cb) => {
+  cb.addEventListener('change', () => {
+    if (state.rawDeals.length) applyFilters();
+  });
 });
 
 el.scanBtn.addEventListener('click', triggerScan);
