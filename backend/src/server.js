@@ -4,10 +4,11 @@ import cors from 'cors';
 import cron from 'node-cron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { load } from 'cheerio';
 import { db, addLog, recordPrice, getPriceStats } from './db.js';
 import { checkWhatsappStatus, sendWhatsappMessage } from './services/evolution.js';
 import { sendTelegramPost, sendAdminApproval, checkTelegramStatus } from './services/telegram.js';
-import { scanRealDeals } from './services/scraper.js';
+import { scanRealDeals, upsertAndEnrichDeal } from './services/scraper.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -355,6 +356,55 @@ app.post('/api/products/track', (req, res) => {
   `).run(id, store, title, url, imageUrl || null, category || '', niche || '', price, oldPrice || price, tracked ? 1 : 0, tracked ? 1 : 0);
   if (tracked) recordPrice(id, price);
   res.json({ ok: true, stats: getPriceStats(id) });
+});
+
+// Add manual direct-link offer (Mercado Livre, Amazon, Shopee, etc.)
+app.post('/api/products/manual', async (req, res) => {
+  const { store, title, url, oldPrice, newPrice, coupon, imageUrl, niche, category } = req.body;
+  const priceNum = Number(newPrice);
+  const oldNum = Number(oldPrice) || priceNum;
+
+  if (!title || !url || !(priceNum > 0)) {
+    return res.status(400).json({ ok: false, error: 'Informe título, URL e preço atual válido.' });
+  }
+
+  let resolvedImg = (imageUrl || '').trim() || null;
+  if (!resolvedImg) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4000);
+      const r = await fetch(url, {
+        signal: controller.signal,
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+      });
+      clearTimeout(timer);
+      if (r.ok) {
+        const html = await r.text();
+        const $ = load(html);
+        resolvedImg = $('meta[property="og:image"]').attr('content') || null;
+      }
+    } catch {
+      // Silently skip if store blocks og:image fetch
+    }
+  }
+
+  const deal = upsertAndEnrichDeal({
+    id: `man-${Date.now()}`,
+    store: store || 'Mercado Livre',
+    niche: niche || 'tech',
+    category: category || 'Ofertas',
+    title: title.trim(),
+    oldPrice: oldNum >= priceNum ? oldNum : priceNum,
+    newPrice: priceNum,
+    installments: 'conferir na loja',
+    coupon: coupon ? coupon.trim() : null,
+    shipping: 'Consultar frete na loja',
+    url: url.trim(),
+    imageUrl: resolvedImg,
+  });
+
+  addLog(`Oferta manual adicionada (${deal.store}): "${deal.title}"`, 'ok');
+  res.json({ ok: true, deal });
 });
 
 // Send deal to Admin Private Telegram for 1-tap approval

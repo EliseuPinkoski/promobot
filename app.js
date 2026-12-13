@@ -48,6 +48,7 @@ const el = {
   adminPassInput: document.getElementById('adminPassInput'),
   adminAuthError: document.getElementById('adminAuthError'),
   adminLogoutBtn: document.getElementById('adminLogoutBtn'),
+  addManualDealBtn: document.getElementById('addManualDealBtn'),
   scanBtn: document.getElementById('scanBtn'),
   mobileScanBtn: document.getElementById('mobileScanBtn'),
   autoModeToggle: document.getElementById('autoModeToggle'),
@@ -954,6 +955,49 @@ if (el.adminLoginForm) {
 
 if (el.adminLogoutBtn) {
   el.adminLogoutBtn.addEventListener('click', lockAdminPanel);
+}
+
+if (el.addManualDealBtn) {
+  el.addManualDealBtn.addEventListener('click', async () => {
+    const store = document.getElementById('manStore').value;
+    const title = document.getElementById('manTitle').value.trim();
+    const url = document.getElementById('manUrl').value.trim();
+    const oldPrice = document.getElementById('manOldPrice').value;
+    const newPrice = document.getElementById('manNewPrice').value;
+    const coupon = document.getElementById('manCoupon').value.trim();
+    const imageUrl = document.getElementById('manImgUrl').value.trim();
+    const niche = el.nicheSelect.value === 'all' ? 'tech' : el.nicheSelect.value;
+
+    if (!title || !url || !newPrice) {
+      showToast('⚠️ Preencha título, link e preço atual!');
+      return;
+    }
+
+    el.addManualDealBtn.disabled = true;
+    el.addManualDealBtn.textContent = '⏳ Importando...';
+    try {
+      const r = await fetch(`${API_BASE}/api/products/manual`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ store, title, url, oldPrice, newPrice, coupon, imageUrl, niche }),
+      });
+      const res = await r.json();
+      if (!r.ok || !res.ok) throw new Error(res.error || 'Falha ao importar');
+
+      state.rawDeals.unshift(res.deal);
+      applyFilters();
+      selectDeal(res.deal.id);
+      ['manTitle', 'manUrl', 'manOldPrice', 'manNewPrice', 'manCoupon', 'manImgUrl'].forEach((id) => {
+        document.getElementById(id).value = '';
+      });
+      showToast('✅ Oferta manual importada!');
+    } catch (err) {
+      showToast(`❌ ${err.message}`);
+    } finally {
+      el.addManualDealBtn.disabled = false;
+      el.addManualDealBtn.textContent = '➕ Importar & Preparar Post';
+    }
+  });
 }
 
 loadSettings();

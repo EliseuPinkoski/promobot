@@ -232,6 +232,7 @@ function getStoreClass(store) {
   const s = (store || '').toLowerCase();
   if (s.includes('mercado')) return 'ml';
   if (s.includes('kabum')) return 'kbm';
+  if (s.includes('steam')) return 'stm';
   if (s.includes('amazon')) return 'amz';
   if (s.includes('shopee')) return 'shp';
   if (s.includes('magalu')) return 'mgl';

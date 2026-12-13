@@ -115,11 +115,12 @@
           </div>
 
           <div class="checklist" id="sourcesList">
-            <label><input type="checkbox" value="Shopee" checked /> Shopee <span class="tag-ok">API</span></label>
+            <label><input type="checkbox" value="Steam" checked /> Steam <span class="tag-ok">API</span></label>
             <label><input type="checkbox" value="KaBuM!" checked /> KaBuM! <span class="tag-ok">API</span></label>
-            <label><input type="checkbox" value="Mercado Livre" checked /> Mercado Livre <span class="tag-warn">Scraper</span></label>
-            <label><input type="checkbox" value="Amazon BR" checked /> Amazon BR <span class="tag-warn">Scraper</span></label>
-            <label><input type="checkbox" value="Magalu" checked /> Magalu <span class="tag-warn">Scraper</span></label>
+            <label><input type="checkbox" value="Shopee" checked /> Shopee <span class="tag-ok">API</span></label>
+            <label><input type="checkbox" value="Mercado Livre" checked /> Mercado Livre <span class="tag-warn">Manual/API</span></label>
+            <label><input type="checkbox" value="Amazon BR" checked /> Amazon BR <span class="tag-warn">Manual</span></label>
+            <label><input type="checkbox" value="Magalu" checked /> Magalu <span class="tag-warn">Manual</span></label>
           </div>
 
           <div class="divider"></div>
@@ -160,6 +161,49 @@
             <label><input type="checkbox" value="discord" /> Discord: #promocoes <span class="muted-inline">(3.1k)</span></label>
           </div>
         </div>
+
+        <details class="card">
+          <summary style="cursor:pointer; font-size:13.5px; font-weight:700; color:var(--gold-bright);">➕ Adicionar Oferta Manual (ML / Amazon / Shopee)</summary>
+          <div style="margin-top:12px; display:flex; flex-direction:column; gap:8px;">
+            <div class="form-group">
+              <label for="manStore">Loja</label>
+              <select id="manStore">
+                <option value="Mercado Livre">Mercado Livre</option>
+                <option value="Amazon BR">Amazon BR</option>
+                <option value="Shopee">Shopee</option>
+                <option value="Magalu">Magalu</option>
+                <option value="KaBuM!">KaBuM!</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="manTitle">Título do Produto</label>
+              <input type="text" id="manTitle" placeholder="Ex: Monitor LG UltraGear 24" />
+            </div>
+            <div class="form-group">
+              <label for="manUrl">Link Direto da Loja</label>
+              <input type="text" id="manUrl" placeholder="https://www.mercadolivre.com.br/..." />
+            </div>
+            <div class="builder-controls" style="margin-bottom:0;">
+              <div class="form-group">
+                <label for="manOldPrice">Preço Antigo (R$)</label>
+                <input type="number" id="manOldPrice" step="0.01" placeholder="1299.00" />
+              </div>
+              <div class="form-group">
+                <label for="manNewPrice">Preço Atual (R$)</label>
+                <input type="number" id="manNewPrice" step="0.01" placeholder="849.90" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="manCoupon">Cupom (opcional)</label>
+              <input type="text" id="manCoupon" placeholder="Ex: DESCONTO10" />
+            </div>
+            <div class="form-group">
+              <label for="manImgUrl">URL da Foto (opcional)</label>
+              <input type="text" id="manImgUrl" placeholder="https://..." />
+            </div>
+            <button type="button" id="addManualDealBtn" class="btn btn-primary" style="width:100%">➕ Importar &amp; Preparar Post</button>
+          </div>
+        </details>
       </aside>
 
       <!-- Coluna 2: Ofertas Capturadas -->
