@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PromoBot Ofertas — As Melhores Promoções, Cupons e Menor Preço</title>
+  <meta name="description" content="Monitoramento em tempo real das melhores promoções, cupons de desconto e menor preço histórico nas principais lojas do Brasil." />
+  <link rel="stylesheet" href="portal.css" />
+</head>
+<body>
+  <header class="portal-header">
+    <div class="container header-inner">
+      <a href="/" class="brand">
+        <span class="brand-logo">⚡</span>
+        <div>
+          <span class="brand-title">PromoBot <span class="brand-gold">Ofertas</span></span>
+          <span class="brand-sub">Monitor de preços &amp; promoções verificadas</span>
+        </div>
+      </a>
+
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="search" id="portalSearch" placeholder="Buscar produto, loja ou categoria (ex: Monitor, Air Fryer, PS5)..." autocomplete="off" />
+      </div>
+
+      <nav class="header-nav">
+        <a href="#ofertas" class="nav-link">Ofertas</a>
+        <a href="#cupons" class="nav-link">Cupons</a>
+        <a href="#ofertas" id="bestPriceNav" class="nav-link">Menor Preço</a>
+        <a href="/admin.html" class="btn-admin">⚙️ Painel Admin</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="filters-bar">
+    <div class="container filters-inner">
+      <div class="pills-group" id="categoryPills">
+        <button type="button" class="filter-pill active" data-cat="all">Todas</button>
+        <button type="button" class="filter-pill" data-cat="tech">💻 Tecnologia</button>
+        <button type="button" class="filter-pill" data-cat="games">🎮 Games</button>
+        <button type="button" class="filter-pill" data-cat="casa">🏠 Casa &amp; Cozinha</button>
+        <button type="button" class="filter-pill" data-cat="moda">👟 Moda &amp; Beleza</button>
+        <button type="button" class="filter-pill" data-cat="esporte">🏋️ Esporte</button>
+        <button type="button" class="filter-pill" data-cat="mercado">🛒 Mercado</button>
+      </div>
+
+      <div class="filters-secondary">
+        <div class="pills-group" id="storePills">
+          <button type="button" class="store-pill active" data-store="all">Todas Lojas</button>
+          <button type="button" class="store-pill" data-store="Mercado Livre">Mercado Livre</button>
+          <button type="button" class="store-pill" data-store="KaBuM!">KaBuM!</button>
+          <button type="button" class="store-pill" data-store="Amazon BR">Amazon BR</button>
+          <button type="button" class="store-pill" data-store="Shopee">Shopee</button>
+          <button type="button" class="store-pill" data-store="Magalu">Magalu</button>
+        </div>
+
+        <select id="sortSelect" aria-label="Ordenar ofertas">
+          <option value="heat">🔥 Mais Quentes</option>
+          <option value="discount">📉 Maior Desconto</option>
+          <option value="price">💰 Menor Preço</option>
+          <option value="recent">🕒 Mais Recentes</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <main class="container main-content">
+    <!-- Hero / Destaques do Dia -->
+    <section class="hero-section">
+      <div class="community-banner">
+        <div>
+          <span class="banner-kicker">CURADORIA EM TEMPO REAL</span>
+          <h1>Economize nas maiores lojas com links diretos e preços conferidos</h1>
+          <p>Receba alertas instantâneos de queda de preço, cupons ativos e ofertas relâmpago no Telegram e WhatsApp.</p>
+        </div>
+        <div class="banner-stats">
+          <div class="stat-box">
+            <strong id="statOffersCount">0</strong>
+            <span>Ofertas ativas</span>
+          </div>
+          <div class="stat-box">
+            <strong>100%</strong>
+            <span>Links diretos</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <h2>🔥 Destaques do Dia</h2>
+        <span class="section-hint">Ofertas com maior temperatura da comunidade</span>
+      </div>
+      <div id="featuredGrid" class="featured-grid"></div>
+    </section>
+
+    <!-- Feed Principal de Ofertas -->
+    <section id="ofertas" class="offers-section">
+      <div class="section-head">
+        <h2>🏷️ Todas as Promoções</h2>
+        <span id="resultsCount" class="results-counter">Carregando ofertas...</span>
+      </div>
+      <div id="offersGrid" class="offers-grid"></div>
+    </section>
+
+    <!-- Cupons em Destaque -->
+    <section id="cupons" class="coupons-section">
+      <div class="section-head">
+        <h2>🎟️ Cupons em Destaque</h2>
+        <span class="section-hint">Clique para copiar e aplicar direto no carrinho da loja</span>
+      </div>
+      <div class="coupons-grid">
+        <div class="coupon-card">
+          <div class="coupon-store store-ml">Mercado Livre</div>
+          <h3>10% OFF em Eletrônicos e Monitores</h3>
+          <p>Válido para itens selecionados Full acima de R$ 299.</p>
+          <button type="button" class="coupon-copy-btn" data-coupon="ULTRATECH10">🎟️ ULTRATECH10 — Copiar</button>
+        </div>
+        <div class="coupon-card">
+          <div class="coupon-store store-kbm">KaBuM!</div>
+          <h3>R$ 100 OFF em Hardware &amp; Placas</h3>
+          <p>Aplicável no carrinho para pagamento no PIX ou cartão.</p>
+          <button type="button" class="coupon-copy-btn" data-coupon="GPU100">🎟️ GPU100 — Copiar</button>
+        </div>
+        <div class="coupon-card">
+          <div class="coupon-store store-shp">Shopee</div>
+          <h3>15% OFF em Áudio &amp; Acessórios</h3>
+          <p>Desconto limitado com frete grátis no app ou site.</p>
+          <button type="button" class="coupon-copy-btn" data-coupon="BASEUS15">🎟️ BASEUS15 — Copiar</button>
+        </div>
+        <div class="coupon-card">
+          <div class="coupon-store store-amz">Amazon BR</div>
+          <h3>Ofertas Prime com Entrega Rápida</h3>
+          <p>Preços promocionais aplicados direto na página do produto.</p>
+          <button type="button" class="coupon-copy-btn" data-coupon="PRIMEHOJE">🎟️ PRIMEHOJE — Copiar</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="portal-footer">
+    <div class="container footer-inner">
+      <div class="footer-col">
+        <div class="brand-title">⚡ PromoBot <span class="brand-gold">Ofertas</span></div>
+        <p class="footer-desc">
+          Agregador independente de promoções, monitoramento de histórico de preços e divulgação de cupons de desconto em tempo real.
+        </p>
+      </div>
+
+      <div class="footer-col">
+        <h4>Transparência &amp; Afiliados</h4>
+        <p class="footer-desc">
+          <strong>Aviso de Afiliados:</strong> Participamos dos programas de afiliados do Mercado Livre, Amazon Associados, Shopee e parceiros. Ao comprar pelos nossos links diretos, podemos receber uma comissão sem nenhum custo adicional para você. Preços e estoques estão sujeitos a alteração pelas lojas.
+        </p>
+      </div>
+
+      <div class="footer-col footer-links-col">
+        <h4>Institucional</h4>
+        <button type="button" class="footer-link-btn" data-modal="sobre">Sobre o Projeto</button>
+        <button type="button" class="footer-link-btn" data-modal="privacidade">Política de Privacidade</button>
+        <button type="button" class="footer-link-btn" data-modal="termos">Termos de Uso</button>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© 2026 PromoBot Ofertas — Todos os direitos reservados</span>
+      <span>Demonstração oficial da plataforma e integração de afiliados</span>
+    </div>
+  </footer>
+
+  <!-- Modal Institucional -->
+  <div id="infoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modalTitle">Informação</h3>
+        <button type="button" id="closeModalBtn" class="modal-close">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="portalToast" class="toast"></div>
+
+  <script src="portal.js"></script>
+</body>
+</html>

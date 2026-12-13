@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PromoBot Pro — Curadoria, Histórico &amp; Automação</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">⚡</div>
+      <div>
+        <h1>PromoBot <span class="badge">v1.0.0</span></h1>
+        <p class="subtitle">Curadoria real, histórico de preço, encurtador e postagem automática</p>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-tab="operacao">📊 Operação</button>
+      <button class="nav-tab" data-tab="celular">📱 Aprovação Celular <span id="mobileBadge" class="tab-badge">0</span></button>
+      <button class="nav-tab" data-tab="metricas">📈 Histórico &amp; Cliques</button>
+      <button class="nav-tab" data-tab="apis">⚙️ APIs &amp; Anti-Ban</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <a href="/" class="btn btn-sm btn-soft" style="text-decoration:none">🌐 Ver Site</a>
+      <button type="button" id="tgStatusBtn" class="status-pill-btn online" title="Status da conexão com o Bot do Telegram">
+        <span class="dot"></span> Telegram Online
+      </button>
+      <button type="button" id="waStatusBtn" class="status-pill-btn online" title="Clique para verificar status do WhatsApp">
+        <span class="dot"></span> WhatsApp Online
+      </button>
+      <label class="toggle-pill">
+        <input type="checkbox" id="autoModeToggle" />
+        <span class="toggle-track"></span>
+        <span>Auto (Anti-Ban)</span>
+      </label>
+      <button id="scanBtn" class="btn btn-primary">🔍 Buscar Promoções</button>
+    </div>
+  </header>
+
+  <!-- ALERTA DE QUEDA WHATSAPP -->
+  <div id="waAlertBanner" class="alert-banner hidden">
+    <span>🚨 <strong>ALERTA DE QUEDA:</strong> A conexão com a API do WhatsApp caiu! Envios para WhatsApp foram pausados automaticamente para evitar falhas.</span>
+    <button type="button" id="waReconnectBtn" class="btn btn-sm btn-primary">🔄 Reconectar Agora</button>
+  </div>
+
+  <!-- ABA 1: OPERAÇÃO -->
+  <section id="tab-operacao" class="tab-content active">
+    <main class="dashboard">
+      <!-- Coluna 1: Busca Específica, Nicho, Categorias & Filtros -->
+      <aside class="panel config-panel">
+        <div class="card">
+          <div class="card-head">
+            <h2>1. Busca Específica &amp; Bloqueios</h2>
+          </div>
+          <div class="form-group">
+            <label for="keywordInput">Buscar produto específico</label>
+            <input type="text" id="keywordInput" placeholder="Ex: SSD, Monitor, PS5, Air Fryer..." />
+          </div>
+          <div class="form-group">
+            <label for="blacklistInput">Palavras Proibidas (separar por vírgula)</label>
+            <input type="text" id="blacklistInput" value="capa, película, usado, recondicionado" />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>2. Nicho &amp; Categorias</h2>
+            <div class="mini-actions">
+              <button type="button" class="link-btn" id="selectAllCatsBtn">Todas</button>
+              <span>•</span>
+              <button type="button" class="link-btn" id="clearCatsBtn">Limpar</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="nicheSelect">Nicho Principal</label>
+            <select id="nicheSelect">
+              <option value="all">🌐 Todos os Nichos</option>
+              <option value="tech">💻 Tecnologia &amp; Hardware</option>
+              <option value="games">🎮 Games &amp; Consoles</option>
+              <option value="casa">🏠 Casa, Cozinha &amp; Smart</option>
+              <option value="moda">👟 Moda, Beleza &amp; Estilo</option>
+              <option value="esporte">🏋️ Esporte &amp; Suplementos</option>
+              <option value="mercado">🛒 Mercado &amp; Dia a Dia</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Categorias <span id="catSelectedCount" class="muted-inline"></span></label>
+            <div class="categories-box" id="categoriesList"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>3. Sites, Filtros &amp; Grupos</h2>
+          </div>
+
+          <div class="checklist" id="sourcesList">
+            <label><input type="checkbox" value="Shopee" checked /> Shopee <span class="tag-ok">API</span></label>
+            <label><input type="checkbox" value="KaBuM!" checked /> KaBuM! <span class="tag-ok">API</span></label>
+            <label><input type="checkbox" value="Mercado Livre" checked /> Mercado Livre <span class="tag-warn">Scraper</span></label>
+            <label><input type="checkbox" value="Amazon BR" checked /> Amazon BR <span class="tag-warn">Scraper</span></label>
+            <label><input type="checkbox" value="Magalu" checked /> Magalu <span class="tag-warn">Scraper</span></label>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="form-group">
+            <label for="minDiscount">Desconto mínimo: <strong id="minDiscountVal">20%</strong></label>
+            <input type="range" id="minDiscount" min="5" max="70" step="5" value="20" />
+          </div>
+
+          <div class="form-group">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="dedupeCheck" checked />
+              Bloquear duplicados (48h)
+            </label>
+          </div>
+
+          <div class="form-group">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="useShortenerCheck" checked />
+              Usar Encurtador + Contador de Cliques
+            </label>
+          </div>
+
+          <div class="form-group">
+            <label for="queueInterval">Intervalo da fila (Anti-Ban)</label>
+            <select id="queueInterval">
+              <option value="10">A cada 10 minutos</option>
+              <option value="15">A cada 15 minutos</option>
+              <option value="30" selected>A cada 30 minutos</option>
+              <option value="60">A cada 1 hora</option>
+            </select>
+          </div>
+
+          <div class="divider"></div>
+          <div class="checklist" id="groupsList">
+            <label><input type="checkbox" value="telegram" checked /> Telegram: Achadinhos Pro <span class="muted-inline">(12.4k)</span></label>
+            <label><input type="checkbox" value="whatsapp" checked /> WhatsApp: Ofertas VIP <span class="muted-inline">(480)</span></label>
+            <label><input type="checkbox" value="discord" /> Discord: #promocoes <span class="muted-inline">(3.1k)</span></label>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Coluna 2: Ofertas Capturadas -->
+      <section class="panel deals-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Ofertas Encontradas</h2>
+            <p class="panel-sub">Inclui filtro de palavras proibidas e histórico de preço</p>
+          </div>
+          <div class="header-right">
+            <span id="dealsCount" class="counter">0 itens</span>
+            <button id="scheduleAllBtn" class="btn btn-sm btn-soft" disabled>⚡ Agendar Todas</button>
+          </div>
+        </div>
+
+        <div id="dealsList" class="deals-list">
+          <div class="empty-state">
+            <div class="empty-icon">🔎</div>
+            <p>Clique em <strong>"Buscar Promoções"</strong> para simular a varredura com histórico de preços e filtros.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Coluna 3: Produto + Histórico + Post + Fila + Feed -->
+      <section class="panel preview-panel">
+        <!-- Card de Foto & Histórico de Preço -->
+        <div class="card inspector-card" id="productInspector">
+          <div class="inspector-empty">Selecione uma oferta aprovada para ver a foto, o histórico de preço (30d) e montar o post.</div>
+        </div>
+
+        <!-- Gerador de Post -->
+        <div class="card post-builder">
+          <div class="card-head">
+            <h2>4. Modelo de Postagem</h2>
+            <div class="mini-actions">
+              <label class="checkbox-inline" style="font-size:11.5px;">
+                <input type="checkbox" id="sendPhotoCheck" checked />
+                Enviar com Foto
+              </label>
+              <button type="button" id="copyPostBtn" class="btn-chip" disabled>📋 Copiar</button>
+            </div>
+          </div>
+
+          <div class="template-pills" id="templatePills">
+            <button type="button" class="tpl-pill active" data-style="urgente">🔥 Urgência</button>
+            <button type="button" class="tpl-pill" data-style="direto">⚡ Direto</button>
+            <button type="button" class="tpl-pill" data-style="detalhado">📋 Detalhado</button>
+            <button type="button" class="tpl-pill" data-style="cupom">🎟️ Cupom</button>
+            <button type="button" class="tpl-pill" data-style="historico">📉 Menor Preço</button>
+            <button type="button" class="tpl-pill" data-style="minimal">✨ Minimalista</button>
+          </div>
+
+          <div class="builder-controls">
+            <div class="form-group">
+              <label for="channelPreview">Formatação do Canal</label>
+              <select id="channelPreview">
+                <option value="whatsapp">WhatsApp (*negrito*)</option>
+                <option value="telegram">Telegram (**negrito**)</option>
+                <option value="discord">Discord (**negrito**)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="ctaPreset">Chamada Final (CTA)</label>
+              <select id="ctaPreset">
+                <option value="urgente">⚠️ Pode acabar a qualquer momento!</option>
+                <option value="grupo">📲 Compartilhe com quem precisa!</option>
+                <option value="none">Sem rodapé</option>
+              </select>
+            </div>
+          </div>
+
+          <textarea id="postEditor" rows="7" placeholder="Selecione uma oferta aprovada para gerar o post..."></textarea>
+
+          <div class="affiliate-box">
+            <span>🔗 Link final:</span>
+            <code id="convertedUrl">—</code>
+          </div>
+
+          <div class="schedule-row">
+            <div class="form-group">
+              <label for="scheduleTime">Agendar para</label>
+              <input type="datetime-local" id="scheduleTime" />
+            </div>
+            <div class="quick-times">
+              <button type="button" class="btn-chip" data-mins="15">+15m</button>
+              <button type="button" class="btn-chip" data-mins="30">+30m</button>
+              <button type="button" class="btn-chip" data-mins="60">+1h</button>
+            </div>
+          </div>
+
+          <div class="builder-actions">
+            <button id="publishBtn" class="btn btn-success" disabled>🚀 Checar &amp; Postar</button>
+            <button id="scheduleBtn" class="btn btn-primary" disabled>⏰ Agendar na Fila</button>
+            <button id="discardBtn" class="btn btn-ghost" disabled>🗑️ Descartar</button>
+          </div>
+        </div>
+
+        <!-- Fila de Agendamento -->
+        <div class="card queue-card">
+          <div class="card-head">
+            <h3>⏰ Fila de Agendamento (com Checagem Pré-Envio)</h3>
+            <div class="queue-header-actions">
+              <span id="queueCount" class="counter">0 agendados</span>
+              <button id="runNextBtn" class="btn-chip" disabled>▶ Enviar Próximo Agora</button>
+            </div>
+          </div>
+          <div id="scheduledQueue" class="scheduled-queue">
+            <div class="empty-state compact">Nenhum post agendado na fila.</div>
+          </div>
+        </div>
+
+        <!-- Feed de Envios -->
+        <div class="card feed-card">
+          <div class="card-head">
+            <h3>💬 Envios Realizados</h3>
+            <span id="postedCount" class="counter">0 enviados</span>
+          </div>
+          <div id="groupFeed" class="group-feed">
+            <div class="empty-state compact">Nenhuma postagem enviada ainda.</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </section>
+
+  <!-- ABA 2: APROVAÇÃO NO CELULAR -->
+  <section id="tab-celular" class="tab-content">
+    <div class="mobile-sim-layout">
+      <div class="mobile-sim-info card">
+        <h2>📱 Aprovação Rápida pelo Celular (Bot Privado)</h2>
+        <p class="panel-sub" style="margin: 8px 0 14px;">
+          Em vez de ficar no computador, o robô envia cada oferta aprovada para o seu <strong>Telegram ou WhatsApp privado</strong> já com foto, análise de preço histórico e botões de 1 toque.
+        </p>
+        <div class="card" style="background: var(--bg); margin-bottom: 12px;">
+          <h3>Como funciona na prática:</h3>
+          <ul class="bullet-list">
+            <li>1. O robô varre os sites e filtra palavras proibidas.</li>
+            <li>2. Checa o histórico de 30 dias para evitar "metade do dobro".</li>
+            <li>3. Envia para você aprovar ou agendar em 2 segundos.</li>
+          </ul>
+        </div>
+        <button id="mobileScanBtn" class="btn btn-primary">📲 Enviar Ofertas Aprovadas para Meu Telegram</button>
+      </div>
+
+      <div class="phone-frame">
+        <div class="phone-notch">PromoBot Admin • Telegram</div>
+        <div id="phoneChat" class="phone-chat">
+          <div class="empty-state">
+            Nenhuma oferta pendente no celular.<br/>Faça uma busca para receber aqui!
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ABA 3: HISTÓRICO DE PREÇO, CLIQUES & LOGS -->
+  <section id="tab-metricas" class="tab-content">
+    <div class="settings-container">
+      <div class="kpi-row">
+        <div class="kpi-card">
+          <span class="kpi-label">Posts Enviados</span>
+          <strong id="kpiPosts" class="kpi-val">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Total de Cliques (Encurtador)</span>
+          <strong id="kpiClicks" class="kpi-val gold">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Produtos Acompanhados</span>
+          <strong id="kpiTracked" class="kpi-val">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Bloqueios (Filtro / Estoque)</span>
+          <strong id="kpiBlocked" class="kpi-val">0</strong>
+        </div>
+      </div>
+
+      <div class="settings-grid">
+        <div class="card">
+          <div class="card-head">
+            <h3>📌 Produtos Acompanhados (Histórico de Preço)</h3>
+          </div>
+          <div id="trackedProductsList" class="tracked-list">
+            <div class="empty-state compact">Clique em "⭐ Acompanhar Preço" em qualquer produto para monitorá-lo aqui.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>🔗 Links Encurtados &amp; Cliques</h3>
+          </div>
+          <div id="shortLinksList" class="tracked-list">
+            <div class="empty-state compact">Poste uma oferta para gerar links encurtados e medir cliques.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>📜 Logs do Sistema</h3>
+            <button id="clearLogsBtn" class="btn-chip">Limpar</button>
+          </div>
+          <div id="systemLogs" class="logs large-logs"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>📦 Exportar Configuração (.env)</h3>
+            <button id="copyEnvBtn" class="btn-chip">📋 Copiar .env</button>
+          </div>
+          <pre id="envPreview" class="env-preview"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ABA 4: CONFIGURAÇÕES & APIS -->
+  <section id="tab-apis" class="tab-content">
+    <div class="settings-container">
+      <div class="settings-header">
+        <div>
+          <h2>Configurações de APIs, Encurtador &amp; Anti-Ban</h2>
+          <p class="panel-sub">Credenciais salvas localmente no navegador para preparar a versão de produção</p>
+        </div>
+        <div class="settings-actions">
+          <button id="testApisBtn" class="btn btn-soft">🔌 Testar Conexões</button>
+          <button id="saveSettingsBtn" class="btn btn-success">💾 Salvar Configurações</button>
+        </div>
+      </div>
+
+      <div class="settings-grid">
+        <div class="card">
+          <div class="card-head">
+            <h3>🛒 Lojas, Afiliados &amp; Encurtador</h3>
+            <span class="tag-ok">Monetização</span>
+          </div>
+          <div class="form-group">
+            <label for="cfgShortDomain">Domínio do Encurtador Próprio</label>
+            <input type="text" id="cfgShortDomain" value="ofertas.pro" placeholder="ex: link.seucanal.com" />
+          </div>
+          <div class="form-group">
+            <label for="cfgAmazonTag">Amazon Partner Tag</label>
+            <input type="text" id="cfgAmazonTag" value="ofertaspro-20" />
+          </div>
+          <div class="form-group">
+            <label for="cfgAmazonKey">Amazon PA-API / Creators Key</label>
+            <input type="password" id="cfgAmazonKey" placeholder="AKIA..." />
+          </div>
+          <div class="form-group">
+            <label for="cfgMlAppId">Mercado Livre — Etiqueta (matt_word)</label>
+            <input type="text" id="cfgMlAppId" value="dm20260513191447" />
+          </div>
+          <div class="form-group">
+            <label for="cfgMlTool">Mercado Livre — ID da Conta (matt_tool)</label>
+            <input type="text" id="cfgMlTool" value="60767091" />
+          </div>
+          <div class="form-group">
+            <label for="cfgShopeeId">Shopee Affiliate — App ID</label>
+            <input type="text" id="cfgShopeeId" placeholder="ex: 183920192" />
+          </div>
+          <div class="form-group">
+            <label for="cfgShopeeSecret">Shopee Affiliate — Secret</label>
+            <input type="password" id="cfgShopeeSecret" placeholder="••••••••••••" />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>📲 APIs de Envio &amp; Bot de Aprovação</h3>
+            <span class="tag-ok">Canais</span>
+          </div>
+          <div class="form-group">
+            <label for="cfgTgToken">Telegram — Bot Token (@BotFather)</label>
+            <input type="password" id="cfgTgToken" placeholder="123456789:ABCdef..." />
+          </div>
+          <div class="form-group">
+            <label for="cfgTgChats">Telegram — Chat IDs dos Grupos</label>
+            <input type="text" id="cfgTgChats" value="-100192837465" />
+          </div>
+          <div class="form-group">
+            <label for="cfgAdminChat">Chat ID do Admin (Aprovação no Celular)</label>
+            <input type="text" id="cfgAdminChat" value="987654321" />
+          </div>
+          <div class="divider"></div>
+          <div class="form-group">
+            <label for="cfgWaProvider">WhatsApp — Provedor</label>
+            <select id="cfgWaProvider">
+              <option value="evolution">Evolution API (Self-hosted)</option>
+              <option value="zapi">Z-API</option>
+              <option value="cloud">WhatsApp Cloud API (Oficial)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="cfgWaUrl">WhatsApp — URL da Instância</label>
+            <input type="text" id="cfgWaUrl" placeholder="https://api.seudominio.com/instance/promobot" />
+          </div>
+          <div class="form-group">
+            <label for="cfgWaKey">WhatsApp — API Key</label>
+            <input type="password" id="cfgWaKey" placeholder="••••••••••••" />
+          </div>
+          <div class="form-group">
+            <label for="cfgDiscordWebhook">Discord — Webhook URL</label>
+            <input type="text" id="cfgDiscordWebhook" placeholder="https://discord.com/api/webhooks/..." />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>🛡️ Anti-Ban, Checagem &amp; Alertas</h3>
+            <span class="tag-warn">Proteção</span>
+          </div>
+          <div class="builder-controls">
+            <div class="form-group">
+              <label for="cfgWindowStart">Início dos envios</label>
+              <input type="time" id="cfgWindowStart" value="08:00" />
+            </div>
+            <div class="form-group">
+              <label for="cfgWindowEnd">Fim dos envios</label>
+              <input type="time" id="cfgWindowEnd" value="22:30" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="cfgMaxDaily">Máximo de posts/dia por grupo</label>
+            <input type="number" id="cfgMaxDaily" value="25" min="1" max="200" />
+          </div>
+          <div class="form-group">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="cfgPreCheck" checked />
+              Checar preço e estoque segundos antes de postar
+            </label>
+          </div>
+          <div class="form-group">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="cfgRotateTemplates" checked />
+              Anti-Ban: variar modelos de texto automaticamente
+            </label>
+          </div>
+          <div class="form-group">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="cfgHumanDelay" checked />
+              Anti-Ban: atraso aleatório (15s–45s) entre grupos
+            </label>
+          </div>
+          <div class="form-group">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="cfgWaAlert" checked />
+              Enviar alerta se o WhatsApp desconectar
+            </label>
+          </div>
+          <div id="apiTestResult" class="api-status-box">
+            Status: Aguardando teste de conexão.
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>🤖 IA para Copywriting (Opcional)</h3>
+            <span class="tag-warn">LLM</span>
+          </div>
+          <div class="form-group">
+            <label for="cfgAiProvider">Provedor de IA</label>
+            <select id="cfgAiProvider">
+              <option value="gemini">Google Gemini</option>
+              <option value="openai">OpenAI (GPT)</option>
+              <option value="none">Usar apenas Templates Fixos</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="cfgAiKey">API Key da IA</label>
+            <input type="password" id="cfgAiKey" placeholder="AIza... ou sk-..." />
+          </div>
+          <div class="form-group">
+            <label for="cfgAiPrompt">Instrução base para gerar textos</label>
+            <textarea id="cfgAiPrompt" rows="4">Crie um post curto e persuasivo em português do Brasil destacando o desconto real, preço antigo vs atual, cupom e senso de urgência sem parecer spam.</textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
