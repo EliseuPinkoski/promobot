@@ -23,6 +23,8 @@ const CTA_MAP = {
 
 const TEMPLATE_KEYS = ['urgente', 'direto', 'detalhado', 'cupom', 'historico', 'minimal'];
 const STORAGE_KEY = 'promobot_settings_v1';
+const ADMIN_PASS_HASH = '464c44fd7c266465d8a003469d8d08aac8a1554bc0931dbb203cd07a7d97b075';
+const AUTH_SESSION_KEY = 'promobot_admin_auth_v1';
 
 const state = {
   rawDeals: [],
@@ -38,6 +40,10 @@ const state = {
 };
 
 const el = {
+  adminLoginForm: document.getElementById('adminLoginForm'),
+  adminPassInput: document.getElementById('adminPassInput'),
+  adminAuthError: document.getElementById('adminAuthError'),
+  adminLogoutBtn: document.getElementById('adminLogoutBtn'),
   scanBtn: document.getElementById('scanBtn'),
   mobileScanBtn: document.getElementById('mobileScanBtn'),
   autoModeToggle: document.getElementById('autoModeToggle'),
@@ -865,9 +871,61 @@ el.copyEnvBtn.addEventListener('click', () => {
   showToast('📋 .env copiado!');
 });
 
+async function sha256Hex(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function unlockAdminPanel() {
+  document.body.classList.remove('admin-locked');
+  if (el.adminPassInput) el.adminPassInput.value = '';
+  if (el.adminAuthError) el.adminAuthError.textContent = '';
+  checkHealth();
+  loadMetrics();
+}
+
+function lockAdminPanel() {
+  sessionStorage.removeItem(AUTH_SESSION_KEY);
+  document.body.classList.add('admin-locked');
+  if (el.adminAuthError) el.adminAuthError.textContent = '';
+  if (el.adminPassInput) {
+    el.adminPassInput.value = '';
+    el.adminPassInput.focus();
+  }
+}
+
+if (el.adminLoginForm) {
+  el.adminLoginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const typed = el.adminPassInput ? el.adminPassInput.value : '';
+    const digest = await sha256Hex(typed);
+    if (digest === ADMIN_PASS_HASH) {
+      sessionStorage.setItem(AUTH_SESSION_KEY, ADMIN_PASS_HASH);
+      unlockAdminPanel();
+    } else {
+      if (el.adminAuthError) el.adminAuthError.textContent = 'Senha incorreta. Tente novamente.';
+      if (el.adminPassInput) {
+        el.adminPassInput.value = '';
+        el.adminPassInput.focus();
+      }
+    }
+  });
+}
+
+if (el.adminLogoutBtn) {
+  el.adminLogoutBtn.addEventListener('click', lockAdminPanel);
+}
+
 loadSettings();
 renderCategories();
 renderEnvPreview();
-checkHealth();
-loadMetrics();
-setInterval(checkHealth, 30000);
+if (sessionStorage.getItem(AUTH_SESSION_KEY) === ADMIN_PASS_HASH) {
+  unlockAdminPanel();
+} else if (el.adminPassInput) {
+  el.adminPassInput.focus();
+}
+setInterval(() => {
+  if (!document.body.classList.contains('admin-locked')) checkHealth();
+}, 30000);

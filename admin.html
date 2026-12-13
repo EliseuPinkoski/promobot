@@ -6,7 +6,21 @@
   <title>PromoBot Pro — Curadoria, Histórico &amp; Automação</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
+<body class="admin-locked">
+  <div id="adminAuthGate" class="auth-gate">
+    <div class="auth-card">
+      <div class="auth-icon">🔒</div>
+      <h2>Acesso Restrito — Painel Admin</h2>
+      <p class="auth-sub">Digite a senha de administrador para continuar.</p>
+      <form id="adminLoginForm">
+        <input type="password" id="adminPassInput" placeholder="Senha de acesso" autocomplete="current-password" required autofocus />
+        <div id="adminAuthError" class="auth-error"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%">🔓 Entrar no Painel</button>
+      </form>
+      <a href="./" class="auth-back-link">← Voltar para o site público</a>
+    </div>
+  </div>
+
   <header class="topbar">
     <div class="brand">
       <div class="logo">⚡</div>
@@ -24,7 +38,8 @@
     </nav>
 
     <div class="topbar-actions">
-      <a href="/" class="btn btn-sm btn-soft" style="text-decoration:none">🌐 Ver Site</a>
+      <a href="./" class="btn btn-sm btn-soft" style="text-decoration:none">🌐 Ver Site</a>
+      <button type="button" id="adminLogoutBtn" class="btn btn-sm btn-ghost" title="Bloquear painel">🔒 Sair</button>
       <button type="button" id="tgStatusBtn" class="status-pill-btn online" title="Status da conexão com o Bot do Telegram">
         <span class="dot"></span> Telegram Online
       </button>

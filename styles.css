@@ -666,3 +666,89 @@ textarea { width: 100%; resize: vertical; line-height: 1.45; }
   z-index: 50;
 }
 .toast.show { opacity: 1; transform: translateY(0); }
+
+/* ADMIN AUTH GATE */
+body.admin-locked .topbar,
+body.admin-locked .tab-content,
+body.admin-locked #waAlertBanner {
+  display: none !important;
+}
+
+.auth-gate {
+  display: none;
+}
+
+body.admin-locked .auth-gate {
+  display: flex;
+  min-height: 100vh;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background-color: var(--bg);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 390px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 28px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+}
+
+.auth-icon {
+  font-size: 30px;
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: rgba(234, 179, 8, 0.14);
+  border: 1px solid rgba(234, 179, 8, 0.4);
+}
+
+.auth-card h2 {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.auth-sub {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.auth-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.auth-card input[type="password"] {
+  width: 100%;
+  text-align: center;
+}
+
+.auth-error {
+  min-height: 16px;
+  font-size: 12px;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.auth-back-link {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--gold-bright);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.auth-back-link:hover {
+  text-decoration: underline;
+}
