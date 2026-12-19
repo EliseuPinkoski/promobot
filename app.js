@@ -297,7 +297,8 @@ async function triggerScan() {
   addLog(`Buscando ofertas reais em ${sources.join(', ')}...`);
 
   try {
-    const response = await fetch(`${API_BASE}/api/scan`);
+    const kw = el.keywordInput.value.trim();
+    const response = await fetch(`${API_BASE}/api/scan${kw ? `?keyword=${encodeURIComponent(kw)}` : ''}`);
     const ct = response.headers.get('content-type') || '';
     if (!response.ok || !ct.includes('application/json')) {
       if (isStaticHost()) {

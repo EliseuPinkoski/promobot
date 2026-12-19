@@ -140,16 +140,22 @@ async function fetchSteamDeals() {
   }
 }
 
-async function fetchShopeeAffiliateDeals() {
+async function fetchShopeeAffiliateDeals(keyword = '') {
   const appId = (process.env.SHOPEE_APP_ID || '').trim();
   const secret = (process.env.SHOPEE_SECRET || '').trim();
   if (!appId || !secret) return [];
 
   try {
     const ts = Math.floor(Date.now() / 1000);
-    const payload = JSON.stringify({
-      query: `{ productOfferV2(limit: 15, sortType: 2) { nodes { itemId productName imageUrl offerLink priceMin priceDiscountRate } } }`,
-    });
+    const bodyObj = keyword
+      ? {
+          query: `query($kw: String) { productOfferV2(keyword: $kw, limit: 25, sortType: 2) { nodes { itemId productName imageUrl offerLink priceMin priceDiscountRate } } }`,
+          variables: { kw: keyword },
+        }
+      : {
+          query: `{ productOfferV2(limit: 25, sortType: 2) { nodes { itemId productName imageUrl offerLink priceMin priceDiscountRate } } }`,
+        };
+    const payload = JSON.stringify(bodyObj);
     const sig = crypto.createHash('sha256').update(`${appId}${ts}${payload}${secret}`).digest('hex');
 
     const res = await fetch('https://open-api.affiliate.shopee.com.br/graphql', {
@@ -165,19 +171,23 @@ async function fetchShopeeAffiliateDeals() {
       return [];
     }
     const json = await res.json();
+    if (json?.errors?.length) {
+      addLog(`Shopee GraphQL erro: ${json.errors.map((e) => e.message).join('; ')}`, 'warn');
+    }
     const nodes = json?.data?.productOfferV2?.nodes || [];
     return nodes
       .map((n) => {
+        const cleanTitle = String(n.productName || '').replace(/\s+/g, ' ').trim();
         const newPrice = Number(n.priceMin || 0);
         const discRate = Number(n.priceDiscountRate || 0);
         const oldPrice = discRate > 0 && discRate < 95 ? Number((newPrice / (1 - discRate / 100)).toFixed(2)) : newPrice;
-        const mapped = mapNicheAndCategory('', n.productName || '');
+        const mapped = mapNicheAndCategory('', cleanTitle);
         return {
           id: `shp-${n.itemId}`,
           store: 'Shopee',
           niche: mapped.niche,
           category: mapped.category,
-          title: n.productName,
+          title: cleanTitle,
           oldPrice,
           newPrice,
           installments: 'à vista / parcelado',
@@ -226,11 +236,12 @@ export function upsertAndEnrichDeal(deal) {
   };
 }
 
-export async function scanRealDeals() {
+export async function scanRealDeals(options = {}) {
+  const keyword = String(options.keyword || '').trim();
   const results = await Promise.allSettled([
     fetchKabumDeals(),
     fetchSteamDeals(),
-    fetchShopeeAffiliateDeals(),
+    fetchShopeeAffiliateDeals(keyword),
   ]);
 
   const rawDeals = [];

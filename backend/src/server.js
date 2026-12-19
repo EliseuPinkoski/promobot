@@ -51,10 +51,11 @@ app.get('/api/telegram/discover', async (_req, res) => {
 });
 
 // Real deal scanner
-app.get('/api/scan', async (_req, res) => {
+app.get('/api/scan', async (req, res) => {
   try {
-    const deals = await scanRealDeals();
-    addLog(`Varredura real concluída: ${deals.length} ofertas coletadas.`, 'ok');
+    const keyword = String(req.query.keyword || '').trim();
+    const deals = await scanRealDeals({ keyword });
+    addLog(`Varredura real concluída${keyword ? ` ("${keyword}")` : ''}: ${deals.length} ofertas coletadas.`, 'ok');
     res.json({ ok: true, deals });
   } catch (err) {
     addLog(`Erro na varredura: ${err.message}`, 'err');
