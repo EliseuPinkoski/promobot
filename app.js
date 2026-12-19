@@ -221,7 +221,12 @@ function buildAffiliateTarget(deal) {
 
 async function resolveFinalUrl(deal) {
   const targetUrl = buildAffiliateTarget(deal);
-  if (!el.useShortenerCheck.checked) return targetUrl;
+  const host = window.location.hostname;
+  const isLocal = window.location.protocol === 'file:' || host === 'localhost' || host === '127.0.0.1';
+  const isShopee = deal.store === 'Shopee' || targetUrl.includes('shopee.com.br');
+
+  // Sempre usa o link curto oficial da Shopee e evita links localhost em grupos públicos
+  if (isShopee || isLocal || !el.useShortenerCheck.checked) return targetUrl;
   if (state.shortUrlCache.has(deal.id)) return state.shortUrlCache.get(deal.id);
 
   try {
