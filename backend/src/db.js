@@ -55,6 +55,11 @@ db.exec(`
     message TEXT NOT NULL,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS deal_cooldown (
+    product_id TEXT PRIMARY KEY,
+    shown_at TEXT NOT NULL
+  );
 `);
 
 export function addLog(message, level = 'info') {
@@ -76,4 +81,35 @@ export function getPriceStats(productId) {
     avg30: prices.reduce((a, b) => a + b, 0) / prices.length,
     history: prices.reverse(),
   };
+}
+
+export function getRecentCooldownIds(days = 3) {
+  const safeDays = Math.max(1, Number(days) || 3);
+  const modifier = `-${safeDays} days`;
+  const cooldownRows = db
+    .prepare("SELECT product_id FROM deal_cooldown WHERE shown_at >= datetime('now', ?)")
+    .all(modifier);
+  const queueRows = db
+    .prepare("SELECT product_id FROM post_queue WHERE created_at >= datetime('now', ?)")
+    .all(modifier);
+
+  const ids = new Set();
+  for (const r of cooldownRows) ids.add(r.product_id);
+  for (const r of queueRows) ids.add(r.product_id);
+  return ids;
+}
+
+export function markDealsShown(productIds = []) {
+  const stmt = db.prepare(`
+    INSERT INTO deal_cooldown (product_id, shown_at)
+    VALUES (?, datetime('now'))
+    ON CONFLICT(product_id) DO UPDATE SET shown_at = datetime('now')
+  `);
+  for (const id of productIds) {
+    if (id) stmt.run(id);
+  }
+}
+
+export function clearCooldown() {
+  db.prepare('DELETE FROM deal_cooldown').run();
 }

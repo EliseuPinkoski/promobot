@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { db, addLog, recordPrice, getPriceStats } from '../db.js';
+import { db, addLog, recordPrice, getPriceStats, getRecentCooldownIds, markDealsShown } from '../db.js';
 
 const HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -29,6 +29,28 @@ function mapNicheAndCategory(rawCat = '', title = '') {
     return { niche: 'mercado', category: rawCat || 'Mercado & Dia a Dia' };
   }
   return { niche: 'tech', category: rawCat || 'Hardware & Tech' };
+}
+
+function calcDiscount(oldPrice, newPrice) {
+  return oldPrice > newPrice ? Math.round(((oldPrice - newPrice) / oldPrice) * 100) : 0;
+}
+
+function passesDealFilters(deal, ctx) {
+  if (!deal || !(deal.newPrice > 0) || !deal.title) return false;
+  if (ctx.cooldownIds.has(deal.id)) return false;
+
+  const discount = deal.discount !== undefined ? deal.discount : calcDiscount(deal.oldPrice, deal.newPrice);
+  if (discount < ctx.minDiscount) return false;
+
+  const lowerTitle = deal.title.toLowerCase();
+  if (ctx.blacklist.some((w) => lowerTitle.includes(w))) return false;
+  if (ctx.keyword && !lowerTitle.includes(ctx.keyword) && !(deal.category || '').toLowerCase().includes(ctx.keyword)) {
+    return false;
+  }
+  if (ctx.niche !== 'all' && deal.niche !== ctx.niche) return false;
+  if (ctx.stores && !ctx.stores.has(deal.store)) return false;
+
+  return true;
 }
 
 async function fetchKabumDeals() {
@@ -65,7 +87,6 @@ async function fetchKabumDeals() {
     homeStatus = err.message;
   }
 
-  // Fallback to KaBuM! Catalog v2
   let v2Status = 'err';
   try {
     const v2Url = 'https://servicespub.prod.api.aws.grupokabum.com.br/catalog/v2/products?page_number=1&page_size=20&sort=most_searched';
@@ -140,49 +161,57 @@ async function fetchSteamDeals() {
   }
 }
 
-async function fetchShopeeAffiliateDeals(keyword = '') {
+async function fetchShopeeAffiliateDeals(keyword = '', ctx = null) {
   const appId = (process.env.SHOPEE_APP_ID || '').trim();
   const secret = (process.env.SHOPEE_SECRET || '').trim();
   if (!appId || !secret) return [];
 
-  try {
-    const ts = Math.floor(Date.now() / 1000);
-    const bodyObj = keyword
-      ? {
-          query: `query($kw: String) { productOfferV2(keyword: $kw, limit: 25, sortType: 2) { nodes { itemId productName imageUrl offerLink priceMin priceDiscountRate } } }`,
-          variables: { kw: keyword },
-        }
-      : {
-          query: `{ productOfferV2(limit: 25, sortType: 2) { nodes { itemId productName imageUrl offerLink priceMin priceDiscountRate } } }`,
-        };
-    const payload = JSON.stringify(bodyObj);
-    const sig = crypto.createHash('sha256').update(`${appId}${ts}${payload}${secret}`).digest('hex');
+  const targetCount = ctx?.targetCount || 25;
+  const collected = [];
+  const seenIds = new Set();
 
-    const res = await fetch('https://open-api.affiliate.shopee.com.br/graphql', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `SHA256 Credential=${appId}, Timestamp=${ts}, Signature=${sig}`,
-      },
-      body: payload,
-    });
-    if (!res.ok) {
-      addLog(`Shopee Affiliate API retornou status ${res.status}`, 'warn');
-      return [];
-    }
-    const json = await res.json();
-    if (json?.errors?.length) {
-      addLog(`Shopee GraphQL erro: ${json.errors.map((e) => e.message).join('; ')}`, 'warn');
-    }
-    const nodes = json?.data?.productOfferV2?.nodes || [];
-    return nodes
-      .map((n) => {
+  try {
+    for (let page = 1; page <= 8; page += 1) {
+      const ts = Math.floor(Date.now() / 1000);
+      const bodyObj = keyword
+        ? {
+            query: `query($kw: String, $p: Int) { productOfferV2(keyword: $kw, page: $p, limit: 50, sortType: 2) { nodes { itemId productName imageUrl offerLink priceMin priceDiscountRate } pageInfo { hasNextPage } } }`,
+            variables: { kw: keyword, p: page },
+          }
+        : {
+            query: `query($p: Int) { productOfferV2(page: $p, limit: 50, sortType: 2) { nodes { itemId productName imageUrl offerLink priceMin priceDiscountRate } pageInfo { hasNextPage } } }`,
+            variables: { p: page },
+          };
+      const payload = JSON.stringify(bodyObj);
+      const sig = crypto.createHash('sha256').update(`${appId}${ts}${payload}${secret}`).digest('hex');
+
+      const res = await fetch('https://open-api.affiliate.shopee.com.br/graphql', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `SHA256 Credential=${appId}, Timestamp=${ts}, Signature=${sig}`,
+        },
+        body: payload,
+      });
+      if (!res.ok) {
+        addLog(`Shopee Affiliate API retornou status ${res.status}`, 'warn');
+        break;
+      }
+      const json = await res.json();
+      if (json?.errors?.length) {
+        addLog(`Shopee GraphQL erro: ${json.errors.map((e) => e.message).join('; ')}`, 'warn');
+      }
+
+      const offerData = json?.data?.productOfferV2;
+      const nodes = offerData?.nodes || [];
+
+      for (const n of nodes) {
         const cleanTitle = String(n.productName || '').replace(/\s+/g, ' ').trim();
         const newPrice = Number(n.priceMin || 0);
         const discRate = Number(n.priceDiscountRate || 0);
         const oldPrice = discRate > 0 && discRate < 95 ? Number((newPrice / (1 - discRate / 100)).toFixed(2)) : newPrice;
         const mapped = mapNicheAndCategory('', cleanTitle);
-        return {
+        const deal = {
           id: `shp-${n.itemId}`,
           store: 'Shopee',
           niche: mapped.niche,
@@ -190,17 +219,31 @@ async function fetchShopeeAffiliateDeals(keyword = '') {
           title: cleanTitle,
           oldPrice,
           newPrice,
+          discount: discRate > 0 ? Math.round(discRate) : calcDiscount(oldPrice, newPrice),
           installments: 'à vista / parcelado',
           coupon: null,
           shipping: 'Conferir na Shopee',
           url: n.offerLink,
           imageUrl: n.imageUrl || null,
         };
-      })
-      .filter((d) => d.newPrice > 0 && d.title);
+
+        if (seenIds.has(deal.id)) continue;
+        seenIds.add(deal.id);
+
+        if (!ctx || passesDealFilters(deal, { ...ctx, keyword: '' })) {
+          collected.push(deal);
+          if (collected.length >= targetCount) break;
+        }
+      }
+
+      if (collected.length >= targetCount || !offerData?.pageInfo?.hasNextPage) {
+        break;
+      }
+    }
+    return collected;
   } catch (err) {
     addLog(`Shopee Affiliate API erro: ${err.message}`, 'warn');
-    return [];
+    return collected;
   }
 }
 
@@ -222,9 +265,7 @@ export function upsertAndEnrichDeal(deal) {
 
   const stats = getPriceStats(deal.id);
   const prod = db.prepare('SELECT tracked FROM products WHERE id = ?').get(deal.id);
-  const discount = deal.oldPrice > deal.newPrice
-    ? Math.round(((deal.oldPrice - deal.newPrice) / deal.oldPrice) * 100)
-    : 0;
+  const discount = deal.discount !== undefined ? deal.discount : calcDiscount(deal.oldPrice, deal.newPrice);
 
   return {
     ...deal,
@@ -237,13 +278,35 @@ export function upsertAndEnrichDeal(deal) {
 }
 
 export async function scanRealDeals(options = {}) {
-  const keyword = String(options.keyword || '').trim();
-  const results = await Promise.allSettled([
-    fetchKabumDeals(),
-    fetchSteamDeals(),
-    fetchShopeeAffiliateDeals(keyword),
-  ]);
+  const {
+    keyword = '',
+    minDiscount = 20,
+    blacklist = [],
+    niche = 'all',
+    stores = null,
+    dedupe = true,
+    cooldownDays = 3,
+    targetCount = 25,
+    markAsShown = true,
+  } = options;
 
+  const cooldownIds = dedupe ? getRecentCooldownIds(cooldownDays) : new Set();
+  const ctx = {
+    keyword: String(keyword || '').trim().toLowerCase(),
+    minDiscount: Number(minDiscount) || 0,
+    blacklist: Array.isArray(blacklist) ? blacklist.map((w) => w.toLowerCase()).filter(Boolean) : [],
+    niche: niche || 'all',
+    stores: stores instanceof Set ? stores : null,
+    cooldownIds,
+    targetCount: Math.min(50, Math.max(1, Number(targetCount) || 25)),
+  };
+
+  const tasks = [];
+  if (!ctx.stores || ctx.stores.has('KaBuM!')) tasks.push(fetchKabumDeals());
+  if (!ctx.stores || ctx.stores.has('Steam')) tasks.push(fetchSteamDeals());
+  if (!ctx.stores || ctx.stores.has('Shopee')) tasks.push(fetchShopeeAffiliateDeals(String(keyword || '').trim(), ctx));
+
+  const results = await Promise.allSettled(tasks);
   const rawDeals = [];
   for (const r of results) {
     if (r.status === 'fulfilled') rawDeals.push(...r.value);
@@ -251,7 +314,12 @@ export async function scanRealDeals(options = {}) {
 
   const uniqueMap = new Map();
   for (const d of rawDeals) {
-    if (!uniqueMap.has(d.id)) uniqueMap.set(d.id, upsertAndEnrichDeal(d));
+    if (uniqueMap.has(d.id)) continue;
+    const isShopeeKeywordResult = d.store === 'Shopee' && ctx.keyword;
+    const filterCtx = isShopeeKeywordResult ? { ...ctx, keyword: '' } : ctx;
+    if (passesDealFilters(d, filterCtx)) {
+      uniqueMap.set(d.id, upsertAndEnrichDeal(d));
+    }
   }
 
   // Also include manually imported offers from SQLite (Mercado Livre, Amazon, etc.)
@@ -260,31 +328,37 @@ export async function scanRealDeals(options = {}) {
     .all();
 
   for (const p of manualRows) {
-    if (!uniqueMap.has(p.id) && p.last_price > 0) {
-      const stats = getPriceStats(p.id);
-      const oldPrice = p.old_price > p.last_price ? p.old_price : p.last_price;
-      const discount = oldPrice > p.last_price ? Math.round(((oldPrice - p.last_price) / oldPrice) * 100) : 0;
-      uniqueMap.set(p.id, {
-        id: p.id,
-        store: p.store,
-        niche: p.niche || 'tech',
-        category: p.category || 'Ofertas',
-        title: p.title,
-        oldPrice,
-        newPrice: p.last_price,
-        discount,
-        installments: 'conferir na loja',
-        coupon: null,
-        shipping: 'Consultar loja',
-        url: p.url,
-        imageUrl: p.image_url || null,
-        tracked: Boolean(p.tracked),
-        priceHistory: stats?.history || [p.last_price],
-        min30: stats?.min30 ?? p.last_price,
-        avg30: stats?.avg30 ?? p.last_price,
-      });
+    if (uniqueMap.has(p.id) || !(p.last_price > 0)) continue;
+    const stats = getPriceStats(p.id);
+    const oldPrice = p.old_price > p.last_price ? p.old_price : p.last_price;
+    const discount = calcDiscount(oldPrice, p.last_price);
+    const manualDeal = {
+      id: p.id,
+      store: p.store,
+      niche: p.niche || 'tech',
+      category: p.category || 'Ofertas',
+      title: p.title,
+      oldPrice,
+      newPrice: p.last_price,
+      discount,
+      installments: 'conferir na loja',
+      coupon: null,
+      shipping: 'Consultar loja',
+      url: p.url,
+      imageUrl: p.image_url || null,
+      tracked: Boolean(p.tracked),
+      priceHistory: stats?.history || [p.last_price],
+      min30: stats?.min30 ?? p.last_price,
+      avg30: stats?.avg30 ?? p.last_price,
+    };
+    if (passesDealFilters(manualDeal, ctx)) {
+      uniqueMap.set(p.id, manualDeal);
     }
   }
 
-  return Array.from(uniqueMap.values());
+  const finalDeals = Array.from(uniqueMap.values()).slice(0, ctx.targetCount);
+  if (markAsShown && finalDeals.length > 0) {
+    markDealsShown(finalDeals.map((d) => d.id));
+  }
+  return finalDeals;
 }

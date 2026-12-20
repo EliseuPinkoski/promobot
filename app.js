@@ -66,6 +66,7 @@ const el = {
   minDiscount: document.getElementById('minDiscount'),
   minDiscountVal: document.getElementById('minDiscountVal'),
   dedupeCheck: document.getElementById('dedupeCheck'),
+  resetCooldownBtn: document.getElementById('resetCooldownBtn'),
   useShortenerCheck: document.getElementById('useShortenerCheck'),
   queueInterval: document.getElementById('queueInterval'),
   dealsList: document.getElementById('dealsList'),
@@ -303,7 +304,17 @@ async function triggerScan() {
 
   try {
     const kw = el.keywordInput.value.trim();
-    const response = await fetch(`${API_BASE}/api/scan${kw ? `?keyword=${encodeURIComponent(kw)}` : ''}`);
+    const params = new URLSearchParams({
+      keyword: kw,
+      minDiscount: el.minDiscount.value,
+      blacklist: el.blacklistInput.value.trim(),
+      niche: el.nicheSelect.value,
+      stores: sources.join(','),
+      dedupe: String(el.dedupeCheck.checked),
+      cooldownDays: '3',
+      targetCount: '25',
+    });
+    const response = await fetch(`${API_BASE}/api/scan?${params.toString()}`);
     const ct = response.headers.get('content-type') || '';
     if (!response.ok || !ct.includes('application/json')) {
       if (isStaticHost()) {
@@ -911,6 +922,17 @@ el.testApisBtn.addEventListener('click', async () => {
 });
 
 el.clearLogsBtn.addEventListener('click', () => (el.systemLogs.innerHTML = ''));
+if (el.resetCooldownBtn) {
+  el.resetCooldownBtn.addEventListener('click', async () => {
+    try {
+      await fetch(`${API_BASE}/api/scan/reset-cooldown`, { method: 'POST' });
+      showToast('🔄 Histórico de 72h limpo!');
+      addLog('Histórico anti-repetição (72h) limpo.', 'warn');
+    } catch {
+      showToast('❌ Erro ao limpar histórico.');
+    }
+  });
+}
 el.copyEnvBtn.addEventListener('click', () => {
   navigator.clipboard.writeText(el.envPreview.textContent);
   showToast('📋 .env copiado!');

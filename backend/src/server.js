@@ -5,7 +5,7 @@ import cron from 'node-cron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { load } from 'cheerio';
-import { db, addLog, recordPrice, getPriceStats } from './db.js';
+import { db, addLog, recordPrice, getPriceStats, clearCooldown } from './db.js';
 import { checkWhatsappStatus, sendWhatsappMessage } from './services/evolution.js';
 import { sendTelegramPost, sendAdminApproval, checkTelegramStatus } from './services/telegram.js';
 import { scanRealDeals, upsertAndEnrichDeal } from './services/scraper.js';
@@ -50,17 +50,47 @@ app.get('/api/telegram/discover', async (_req, res) => {
   }
 });
 
-// Real deal scanner
+// Real deal scanner with 3-day anti-repeat and server-side filtering
 app.get('/api/scan', async (req, res) => {
   try {
     const keyword = String(req.query.keyword || '').trim();
-    const deals = await scanRealDeals({ keyword });
-    addLog(`Varredura real concluída${keyword ? ` ("${keyword}")` : ''}: ${deals.length} ofertas coletadas.`, 'ok');
+    const minDiscount = req.query.minDiscount !== undefined ? Number(req.query.minDiscount) : 20;
+    const blacklist = String(req.query.blacklist || '')
+      .split(',')
+      .map((w) => w.trim().toLowerCase())
+      .filter(Boolean);
+    const niche = String(req.query.niche || 'all').trim() || 'all';
+    const rawStores = String(req.query.stores || '').trim();
+    const stores = rawStores
+      ? new Set(rawStores.split(',').map((s) => s.trim()).filter(Boolean))
+      : null;
+    const dedupe = req.query.dedupe !== 'false';
+    const cooldownDays = Number(req.query.cooldownDays || 3) || 3;
+    const targetCount = Math.min(50, Math.max(1, Number(req.query.targetCount || 25) || 25));
+
+    const deals = await scanRealDeals({
+      keyword,
+      minDiscount,
+      blacklist,
+      niche,
+      stores,
+      dedupe,
+      cooldownDays,
+      targetCount,
+      markAsShown: true,
+    });
+    addLog(`Varredura concluída${keyword ? ` ("${keyword}")` : ''}: ${deals.length} ofertas aprovadas (anti-repetição: ${cooldownDays} dias).`, 'ok');
     res.json({ ok: true, deals });
   } catch (err) {
     addLog(`Erro na varredura: ${err.message}`, 'err');
     res.status(500).json({ ok: false, error: err.message });
   }
+});
+
+app.post('/api/scan/reset-cooldown', (_req, res) => {
+  clearCooldown();
+  addLog('Histórico anti-repetição (72h) limpo manualmente.', 'warn');
+  res.json({ ok: true });
 });
 
 function makeShowcaseThumb(emoji, store, bg = '#f8fafc') {
@@ -232,7 +262,7 @@ function getShowcaseDeals() {
 app.get('/api/portal/deals', async (_req, res) => {
   let liveDeals = [];
   try {
-    liveDeals = await scanRealDeals();
+    liveDeals = await scanRealDeals({ minDiscount: 0, dedupe: false, markAsShown: false, targetCount: 15 });
   } catch {
     liveDeals = [];
   }
