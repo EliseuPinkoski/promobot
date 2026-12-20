@@ -27,6 +27,7 @@ const CTA_MAP = {
 
 const TEMPLATE_KEYS = ['urgente', 'direto', 'detalhado', 'cupom', 'historico', 'minimal'];
 const STORAGE_KEY = 'promobot_settings_v1';
+const FILTER_PRESET_KEY = 'promobot_filters_v1';
 const ADMIN_PASS_HASH = '464c44fd7c266465d8a003469d8d08aac8a1554bc0931dbb203cd07a7d97b075';
 const AUTH_SESSION_KEY = 'promobot_admin_auth_v1';
 
@@ -72,6 +73,14 @@ const el = {
   dealsList: document.getElementById('dealsList'),
   dealsCount: document.getElementById('dealsCount'),
   scheduleAllBtn: document.getElementById('scheduleAllBtn'),
+  bulkScheduleModal: document.getElementById('bulkScheduleModal'),
+  closeBulkModalBtn: document.getElementById('closeBulkModalBtn'),
+  cancelBulkModalBtn: document.getElementById('cancelBulkModalBtn'),
+  confirmBulkScheduleBtn: document.getElementById('confirmBulkScheduleBtn'),
+  bulkOfferSummary: document.getElementById('bulkOfferSummary'),
+  bulkTemplateSelect: document.getElementById('bulkTemplateSelect'),
+  bulkIntervalInput: document.getElementById('bulkIntervalInput'),
+  bulkEtaPreview: document.getElementById('bulkEtaPreview'),
   productInspector: document.getElementById('productInspector'),
   sendPhotoCheck: document.getElementById('sendPhotoCheck'),
   channelPreview: document.getElementById('channelPreview'),
@@ -398,21 +407,22 @@ function applyFilters() {
   }
 }
 
-async function scheduleAllApproved() {
+async function scheduleAllApproved(options = {}) {
   const approved = state.deals.filter((d) => d.status === 'approved');
   if (!approved.length) return;
-  const intervalMins = Number(el.queueInterval.value);
-  const rotate = document.getElementById('cfgRotateTemplates').checked;
+  const intervalMins = Math.max(1, Number(options.intervalMins ?? el.queueInterval.value) || 30);
+  const templateMode = options.templateMode || (document.getElementById('cfgRotateTemplates').checked ? 'auto' : state.copyStyle);
 
   for (let idx = 0; idx < approved.length; idx += 1) {
     const deal = approved[idx];
     const targetDate = new Date(Date.now() + (idx + 1) * intervalMins * 60000);
-    const tpl = rotate ? TEMPLATE_KEYS[idx % TEMPLATE_KEYS.length] : state.copyStyle;
+    const tpl = templateMode === 'auto' ? TEMPLATE_KEYS[idx % TEMPLATE_KEYS.length] : templateMode;
     const url = await resolveFinalUrl(deal);
     await scheduleDeal(deal, generatePostText(deal, tpl, el.channelPreview.value, url), targetDate);
   }
   el.scheduleAllBtn.disabled = true;
-  showToast(`⏰ ${approved.length} oferta(s) agendadas na fila real!`);
+  const tplLabel = templateMode === 'auto' ? 'modelos variados' : `modelo "${templateMode}"`;
+  showToast(`⏰ ${approved.length} oferta(s) agendadas a cada ${intervalMins} min (${tplLabel})!`);
 }
 
 function renderDeals() {
@@ -851,13 +861,142 @@ el.mobileScanBtn.addEventListener('click', async () => {
   showToast('📲 Ofertas enviadas para o seu Telegram privado!');
 });
 
-el.scheduleAllBtn.addEventListener('click', scheduleAllApproved);
+function saveFilterPreset() {
+  try {
+    const data = {
+      sources: getSelectedSources(),
+      groups: getSelectedGroups(),
+      niche: el.nicheSelect.value,
+      minDiscount: el.minDiscount.value,
+      blacklist: el.blacklistInput.value,
+      dedupe: el.dedupeCheck.checked,
+      useShortener: el.useShortenerCheck.checked,
+      sendPhoto: el.sendPhotoCheck.checked,
+      queueInterval: el.queueInterval.value,
+      copyStyle: state.copyStyle,
+      channelPreview: el.channelPreview.value,
+      ctaPreset: el.ctaPreset.value,
+      bulkTemplate: el.bulkTemplateSelect ? el.bulkTemplateSelect.value : 'auto',
+      bulkInterval: el.bulkIntervalInput ? el.bulkIntervalInput.value : '30',
+    };
+    localStorage.setItem(FILTER_PRESET_KEY, JSON.stringify(data));
+  } catch {}
+}
+
+function loadFilterPreset() {
+  try {
+    const raw = localStorage.getItem(FILTER_PRESET_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+
+    if (Array.isArray(data.sources)) {
+      const set = new Set(data.sources);
+      document.querySelectorAll('#sourcesList input').forEach((cb) => {
+        cb.checked = set.has(cb.value);
+      });
+    }
+    if (Array.isArray(data.groups)) {
+      const set = new Set(data.groups);
+      document.querySelectorAll('#groupsList input').forEach((cb) => {
+        cb.checked = set.has(cb.value);
+      });
+    }
+    if (data.niche) el.nicheSelect.value = data.niche;
+    if (data.minDiscount !== undefined) {
+      el.minDiscount.value = data.minDiscount;
+      el.minDiscountVal.textContent = `${data.minDiscount}%`;
+    }
+    if (data.blacklist !== undefined) el.blacklistInput.value = data.blacklist;
+    if (data.dedupe !== undefined) el.dedupeCheck.checked = data.dedupe;
+    if (data.useShortener !== undefined) el.useShortenerCheck.checked = data.useShortener;
+    if (data.sendPhoto !== undefined) el.sendPhotoCheck.checked = data.sendPhoto;
+    if (data.queueInterval) el.queueInterval.value = data.queueInterval;
+    if (data.channelPreview) el.channelPreview.value = data.channelPreview;
+    if (data.ctaPreset) el.ctaPreset.value = data.ctaPreset;
+    if (data.copyStyle) {
+      state.copyStyle = data.copyStyle;
+      document.querySelectorAll('.tpl-pill').forEach((p) => {
+        p.classList.toggle('active', p.dataset.style === data.copyStyle);
+      });
+    }
+    if (data.bulkTemplate && el.bulkTemplateSelect) el.bulkTemplateSelect.value = data.bulkTemplateSelect;
+    if (data.bulkInterval && el.bulkIntervalInput) el.bulkIntervalInput.value = data.bulkInterval;
+  } catch {}
+}
+
+function updateBulkEtaPreview() {
+  if (!el.bulkEtaPreview || !el.bulkIntervalInput) return;
+  const approvedCount = state.deals.filter((d) => d.status === 'approved').length;
+  const mins = Math.max(1, Number(el.bulkIntervalInput.value) || 30);
+  const firstStr = new Date(Date.now() + mins * 60000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const lastStr = new Date(Date.now() + approvedCount * mins * 60000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  el.bulkOfferSummary.textContent = `${approvedCount} oferta(s) aprovada(s) pronta(s) para entrar na fila.`;
+  el.bulkEtaPreview.textContent = `📅 ${approvedCount} posts • 1º envio às ${firstStr} • término previsto às ${lastStr}`;
+}
+
+function openBulkScheduleModal() {
+  if (!el.bulkScheduleModal) return;
+  updateBulkEtaPreview();
+  el.bulkScheduleModal.classList.remove('hidden');
+}
+
+function closeBulkScheduleModal() {
+  if (el.bulkScheduleModal) el.bulkScheduleModal.classList.add('hidden');
+}
+
+el.scheduleAllBtn.addEventListener('click', openBulkScheduleModal);
+if (el.closeBulkModalBtn) el.closeBulkModalBtn.addEventListener('click', closeBulkScheduleModal);
+if (el.cancelBulkModalBtn) el.cancelBulkModalBtn.addEventListener('click', closeBulkScheduleModal);
+if (el.bulkScheduleModal) {
+  el.bulkScheduleModal.addEventListener('click', (e) => {
+    if (e.target === el.bulkScheduleModal) closeBulkScheduleModal();
+  });
+}
+if (el.bulkIntervalInput) el.bulkIntervalInput.addEventListener('input', updateBulkEtaPreview);
+
+document.querySelectorAll('[data-bulk-mins]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    el.bulkIntervalInput.value = btn.dataset.bulkMins;
+    updateBulkEtaPreview();
+  });
+});
+
+if (el.confirmBulkScheduleBtn) {
+  el.confirmBulkScheduleBtn.addEventListener('click', async () => {
+    const templateMode = el.bulkTemplateSelect.value;
+    const intervalMins = Math.max(1, Number(el.bulkIntervalInput.value) || 30);
+    saveFilterPreset();
+    closeBulkScheduleModal();
+    await scheduleAllApproved({ templateMode, intervalMins });
+  });
+}
+
+[
+  el.nicheSelect,
+  el.minDiscount,
+  el.blacklistInput,
+  el.dedupeCheck,
+  el.useShortenerCheck,
+  el.sendPhotoCheck,
+  el.queueInterval,
+  el.channelPreview,
+  el.ctaPreset,
+].forEach((ctrl) => {
+  if (!ctrl) return;
+  ctrl.addEventListener('change', saveFilterPreset);
+  ctrl.addEventListener('input', saveFilterPreset);
+});
+
+document.querySelectorAll('#sourcesList input, #groupsList input').forEach((cb) => {
+  cb.addEventListener('change', saveFilterPreset);
+});
 
 document.querySelectorAll('.tpl-pill').forEach((pill) => {
   pill.addEventListener('click', () => {
     document.querySelectorAll('.tpl-pill').forEach((p) => p.classList.remove('active'));
     pill.classList.add('active');
     state.copyStyle = pill.dataset.style;
+    saveFilterPreset();
     if (state.selectedDealId) selectDeal(state.selectedDealId);
   });
 });
@@ -1029,6 +1168,7 @@ if (el.addManualDealBtn) {
 }
 
 loadSettings();
+loadFilterPreset();
 renderCategories();
 renderEnvPreview();
 if (sessionStorage.getItem(AUTH_SESSION_KEY) === ADMIN_PASS_HASH) {

@@ -585,6 +585,51 @@
     </div>
   </section>
 
+  <!-- Modal Agendar Todas -->
+  <div id="bulkScheduleModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>⚡ Agendar Todas as Ofertas Aprovadas</h3>
+        <button type="button" id="closeBulkModalBtn" class="modal-close">✕</button>
+      </div>
+      <p id="bulkOfferSummary" class="panel-sub" style="margin-bottom: 14px;"></p>
+
+      <div class="form-group">
+        <label for="bulkTemplateSelect">Modelo de Postagem para todas</label>
+        <select id="bulkTemplateSelect">
+          <option value="auto">🔄 Variar modelos automaticamente (Anti-Ban)</option>
+          <option value="urgente">🔥 Urgência</option>
+          <option value="direto">⚡ Direto</option>
+          <option value="detalhado">📋 Detalhado</option>
+          <option value="cupom">🎟️ Cupom</option>
+          <option value="historico">📉 Menor Preço</option>
+          <option value="minimal">✨ Minimalista</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="margin-top: 10px;">
+        <label for="bulkIntervalInput">Tempo entre as postagens (minutos)</label>
+        <div class="schedule-row" style="margin-top: 4px;">
+          <input type="number" id="bulkIntervalInput" min="1" max="360" value="30" style="width: 110px;" />
+          <div class="quick-times">
+            <button type="button" class="btn-chip" data-bulk-mins="10">10m</button>
+            <button type="button" class="btn-chip" data-bulk-mins="15">15m</button>
+            <button type="button" class="btn-chip" data-bulk-mins="30">30m</button>
+            <button type="button" class="btn-chip" data-bulk-mins="45">45m</button>
+            <button type="button" class="btn-chip" data-bulk-mins="60">60m</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="bulkEtaPreview" class="bulk-eta-box"></div>
+
+      <div class="modal-actions">
+        <button type="button" id="cancelBulkModalBtn" class="btn btn-ghost">Cancelar</button>
+        <button type="button" id="confirmBulkScheduleBtn" class="btn btn-primary">⏰ Confirmar Agendamento</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <script src="app.js"></script>
